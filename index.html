@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>دفتر المعلمين | سجل المدرسين والمواد</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Comic+Neue:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Cairo', 'Comic Neue', sans-serif;
+            background: #f5f1e6;
+            background-image: radial-gradient(circle at 10% 20%, rgba(255,245,215,0.6) 2%, transparent 2.5%);
+            background-size: 28px 28px;
+            min-height: 100vh;
+            padding: 2rem 1rem;
+        }
+        .notebook {
+            max-width: 950px;
+            margin: 0 auto;
+            background: #fffef7;
+            border-radius: 28px;
+            box-shadow: 0 20px 35px -12px rgba(0,0,0,0.2);
+            border: 1px solid #f0e2b6;
+            overflow: hidden;
+        }
+        .notebook-header {
+            background: #fffaec;
+            padding: 1.5rem 2rem 0.8rem;
+            border-bottom: 3px dashed #ffcd94;
+            text-align: center;
+        }
+        .notebook-header h1 {
+            font-size: 2rem;
+            font-weight: 800;
+            background: linear-gradient(120deg, #b45309, #d97706);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+        }
+        .form-card { padding: 2rem; background: #ffffffdd; margin: 1rem; border-radius: 2rem; border: 1px solid #fdeacb; }
+        .form-group { margin-bottom: 1.4rem; }
+        label { display: flex; align-items: center; gap: 10px; font-weight: 700; color: #5b3c1e; margin-bottom: 0.5rem; }
+        input, select {
+            width: 100%;
+            padding: 12px 18px;
+            border: 2px solid #ffe0b5;
+            border-radius: 60px;
+            background: #fffcf0;
+            font-family: inherit;
+        }
+        input:focus, select:focus { border-color: #f59e0b; outline: none; }
+        .pencil-btn {
+            background: #f97316;
+            border: none;
+            width: 100%;
+            padding: 12px;
+            border-radius: 60px;
+            font-weight: bold;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            cursor: pointer;
+            box-shadow: 0 4px 0 #b45309;
+            transition: 0.1s;
+        }
+        .pencil-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #b45309; }
+        .message-school { margin: 0 1rem 1rem; padding: 12px 20px; border-radius: 40px; font-weight: 600; display: flex; align-items: center; gap: 12px; }
+        .message-school.error { background: #ffe6e5; border-right: 6px solid #e11d48; color: #9f1239; }
+        .message-school.success { background: #e6f9ed; border-right: 6px solid #16a34a; color: #14532d; }
+        .message-school.warning { background: #fffbeb; border-right: 6px solid #f97316; color: #9a3412; }
+        .records-area { margin: 1rem; background: #fef8ed; border-radius: 1.8rem; padding: 0.2rem 0 1rem; border: 1px solid #ffdea8; }
+        .flex-title { display: flex; justify-content: space-between; padding: 1rem 1.5rem 0; flex-wrap: wrap; }
+        .btn-sm { background: #fff0db; border: none; padding: 6px 14px; border-radius: 50px; font-weight: 600; cursor: pointer; display: flex; gap: 8px; }
+        .teachers-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; padding: 1rem 1.5rem; max-height: 320px; overflow-y: auto; }
+        .teacher-card { background: white; border-radius: 28px; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; border: 1px solid #f3d9a8; }
+        .teacher-name-card { font-weight: 800; color: #2c3e2f; }
+        .teacher-subject-card { background: #fef2df; padding: 2px 12px; border-radius: 50px; font-size: 0.75rem; display: inline-block; color: #b45309; }
+        .empty-message { text-align: center; padding: 2rem; color: #ba8b4a; grid-column: 1 / -1; }
+        footer { text-align: center; font-size: 0.7rem; color: #c9ae86; padding: 1rem; border-top: 1px dashed #f5e2c1; }
+    </style>
+</head>
+<body>
+<div class="notebook">
+    <div class="notebook-header">
+        <h1><i class="fas fa-chalkboard"></i> دفتر المعلمين</h1>
+        <div class="sub">سجل المدرسين والمواد الدراسية</div>
+    </div>
+    <div class="form-card">
+        <form id="teacherForm">
+            <div class="form-group">
+                <label><i class="fas fa-pencil-alt"></i> اسم المدرس</label>
+                <input type="text" id="teacherName" placeholder="اكتب اسم المدرس الي تريدة هنا فقط" autocomplete="off" required>
+            </div>
+            <div class="form-group">
+                <label><i class="fas fa-book"></i> المادة</label>
+                <select id="subjectSelect" required>
+                    <option value="" disabled selected>📚 اختار المادة الي يدرسها المدرس</option>
+                    <option value="عربي">📖 عربي</option>
+                    <option value="انجليزي">🇬🇧 انجليزي</option>
+                    <option value="ادب">✍️ أدب</option>
+                    <option value="كيمياء">🧪 كيمياء</option>
+                    <option value="فيزياء">⚡ فيزياء</option>
+                    <option value="احياء">🧬 أحياء</option>
+                    <option value="رياضيات">📐 رياضيات</option>
+                    <option value="اسلامية">🕌 إسلامية</option>
+                </select>
+            </div>
+            <button type="submit" class="pencil-btn" id="submitBtn">
+                <i class="fas fa-save"></i> اضافة المدرس
+            </button>
+        </form>
+        <div id="messageArea"></div>
+    </div>
+    <div class="records-area">
+        <div class="flex-title">
+            <h3><i class="fas fa-users-viewfinder"></i> قائمة المدرسين والمواد</h3>
+            <button id="refreshListBtn" class="btn-sm"><i class="fas fa-arrows-rotate"></i> تحديث</button>
+        </div>
+        <div id="teachersGrid" class="teachers-grid">
+            <div class="empty-message">📖 جاري تحميل الدفتر...</div>
+        </div>
+    </div>
+    <footer>✏️ نظام متكامل مع Supabase · يمنع تكرار (مدرس + مادة) تلقائياً</footer>
+</div>
+
+<script>
+    // ========== إعدادات Supabase (استبدل بالقيم الصحيحة) ==========
+    const SUPABASE_URL = "https://gvzusidraktijghnnaqr.supabase.co";      // غيّر هذا
+    const SUPABASE_ANON_KEY = "sb_publishable_cEncRaMkxK-b2xwbF9rSBw_qpmBbncX";              // غيّر هذا
+
+    // ✅ تعريف المتغير مرة واحدة فقط
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const TABLE_NAME = "teacher_subjects";
+
+    // عناصر الصفحة
+    const teacherNameInput = document.getElementById("teacherName");
+    const subjectSelect = document.getElementById("subjectSelect");
+    const submitBtn = document.getElementById("submitBtn");
+    const messageArea = document.getElementById("messageArea");
+    const teachersGrid = document.getElementById("teachersGrid");
+    const refreshBtn = document.getElementById("refreshListBtn");
+
+    // عرض الرسائل
+    function showMessage(text, type = "error") {
+        messageArea.innerHTML = `<div class="message-school ${type}"><i class="fas ${type === 'error' ? 'fa-face-frown' : (type === 'success' ? 'fa-face-smile' : 'fa-face-meh')}"></i> ${text}</div>`;
+        setTimeout(() => { if (messageArea.firstChild) messageArea.innerHTML = ""; }, 4000);
+    }
+
+    // التحقق من التكرار
+    async function checkExists(teacherName, subject) {
+        const { data, error } = await supabaseClient
+            .from(TABLE_NAME)
+            .select("id")
+            .eq("teacher_name", teacherName)
+            .eq("subject", subject)
+            .maybeSingle();
+        if (error) throw error;
+        return !!data;
+    }
+
+    // إضافة مدرس
+    async function addTeacher(teacherName, subject) {
+        const { data, error } = await supabaseClient
+            .from(TABLE_NAME)
+            .insert([{ teacher_name: teacherName, subject: subject }])
+            .select();
+        if (error) {
+            if (error.code === "23505") return { success: false, duplicate: true };
+            return { success: false, errorMsg: error.message };
+        }
+        return { success: true, data };
+    }
+
+    // عرض السجلات
+    async function loadTeachers() {
+        try {
+            teachersGrid.innerHTML = '<div class="empty-message"><i class="fas fa-spinner fa-pulse"></i> جلب البيانات...</div>';
+            const { data, error } = await supabaseClient
+                .from(TABLE_NAME)
+                .select("id, teacher_name, subject")
+                .order("created_at", { ascending: false });
+
+            if (error) throw error;
+
+            if (!data || data.length === 0) {
+                teachersGrid.innerHTML = '<div class="empty-message">🍎 لا يوجد مدرسون مسجلون بعد! أضف أول مدرس.</div>';
+                return;
+            }
+
+            teachersGrid.innerHTML = "";
+            data.forEach(teacher => {
+                const card = document.createElement("div");
+                card.className = "teacher-card";
+                card.innerHTML = `
+                    <div class="teacher-info">
+                        <div class="teacher-name-card"><i class="fas fa-user-graduate"></i> ${escapeHtml(teacher.teacher_name)}</div>
+                        <div class="teacher-subject-card"><i class="fas fa-graduation-cap"></i> ${escapeHtml(teacher.subject)}</div>
+                    </div>
+                    <div class="card-icon"><i class="fas fa-apple-alt"></i></div>
+                `;
+                teachersGrid.appendChild(card);
+            });
+        } catch (err) {
+            teachersGrid.innerHTML = `<div class="empty-message">⚠️ خطأ: ${err.message}</div>`;
+        }
+    }
+
+    function escapeHtml(str) {
+        if (!str) return '';
+        return str.replace(/[&<>]/g, m => m === '&' ? '&amp;' : (m === '<' ? '&lt;' : '&gt;'));
+    }
+
+    // معالجة الإرسال
+    async function handleSubmit(e) {
+        e.preventDefault();
+        const teacherName = teacherNameInput.value.trim();
+        const subject = subjectSelect.value;
+
+        if (!teacherName || !subject) {
+            showMessage("✏️ يرجى كتابة اسم المدرس واختيار المادة!", "warning");
+            return;
+        }
+
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i class="fas fa-spinner fa-pulse"></i> جاري التحقق...';
+
+        try {
+            const exists = await checkExists(teacherName, subject);
+            if (exists) {
+                showMessage(`⚠️ المدرس "${teacherName}" موجود مسبقاً لمادة "${subject}". لا يمكن التسجيل المكرر.`, "error");
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = '<i class="fas fa-save"></i> تسجيل / التحقق من الوجود';
+                return;
+            }
+
+            const result = await addTeacher(teacherName, subject);
+            if (result.success) {
+                showMessage(`🎉 تم إضافة المدرس "${teacherName}" لمادة "${subject}" بنجاح!`, "success");
+                teacherNameInput.value = "";
+                subjectSelect.value = "";
+                await loadTeachers();
+            } else if (result.duplicate) {
+                showMessage(`📓 هذا المدرس والمادة موجودان في الدفتر مسبقاً.`, "warning");
+            } else {
+                showMessage(`❌ فشل الحفظ: ${result.errorMsg}`, "error");
+            }
+        } catch (err) {
+            showMessage("🔌 مشكلة في الاتصال بقاعدة البيانات، تأكد من إعدادات Supabase.", "error");
+        } finally {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = '<i class="fas fa-save"></i> تسجيل / التحقق من الوجود';
+        }
+    }
+
+    document.getElementById("teacherForm").addEventListener("submit", handleSubmit);
+    refreshBtn.addEventListener("click", () => { loadTeachers(); showMessage("تم تحديث الدفتر", "success"); });
+
+    loadTeachers();
+
+    // تنبيه إذا لم يتم تغيير المفاتيح
+    if (SUPABASE_URL === "https://your-project.supabase.co" || SUPABASE_ANON_KEY === "your-anon-key-here") {
+        const warn = document.createElement("div");
+        warn.className = "message-school warning";
+        warn.innerHTML = '<i class="fas fa-cog"></i> ⚠️ يرجى إدخال Supabase URL و Anon Key الحقيقيين في الكود.';
+        messageArea.appendChild(warn);
+    }
+</script>
+</body>
+</html>
